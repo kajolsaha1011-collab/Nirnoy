@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>নির্ণয়</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* layout: hero verdict, two projects each a 2x2 ledger, decision panel */
+:root{--bg:#070c18;--card:#101a2f;--ink:#f4efe2;--mute:#9eabc6;--line:#25334f;--vault:#0d1730;--vault-ink:#f4efe2;--gold:#e6c172;--a:#e6c172;--b:#8fb0ff;--good:#4fd6a5;--bad:#ff8f86;--disp:"Noto Serif Bengali",serif;--body:"Hind Siliguri",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+main{max-width:1240px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>
+if(window.AndroidBridge)window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{if(!AndroidBridge.save(filename,data))throw new Error('save')}}:null};
+</script>
+</head>
+<body>
+<main>
+<style>
+header{background:var(--vault);color:var(--vault-ink);border-radius:18px;padding:24px;border-bottom:4px solid var(--gold);display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:flex-end}
+header h1{font:800 clamp(28px,5vw,46px)/1.25 var(--disp);margin:0}header p{margin:6px 0 0;max-width:52ch;opacity:.85}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools button{background:transparent;color:var(--vault-ink);border:1px solid #f4efdc66;border-radius:99px;padding:6px 14px}
+.tools button:hover{border-color:var(--gold)}
+#sample{font-size:14px;color:var(--gold);font-weight:600}
+</style>
+<header>
+  <div>
+    <h1>কোন প্রজেক্টটি নেবেন?</h1>
+    <p>প্রজেক্টগুলোর সুবিধা, অসুবিধা, আয় ও ব্যয় লিখুন। হিসাব নিজে থেকেই হবে, সিদ্ধান্ত নেবেন আপনি।</p>
+    <p id="sample"></p>
+  </div>
+  <div class="tools">
+    <button id="clear" type="button">নতুন তুলনা</button>
+    <button id="demo" type="button">নমুনা দেখুন</button>
+    <button id="copy" type="button">ফলাফল কপি করুন</button>
+  </div>
+  <div id="board" class="board"></div>
+</header>
+
+<style>
+.tip{margin:0;font-size:14px;color:var(--mute)}
+.projects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:980px){.projects{grid-template-columns:minmax(0,1fr)}}
+.proj{--c:var(--a);background:var(--card);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:16px;padding:12px;min-width:0;box-shadow:0 10px 30px #0b3b2e14}
+.proj.p1{--c:var(--b)}.proj.chosen{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.phead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.badge{flex:none;width:40px;height:40px;border-radius:12px;background:var(--c);color:var(--card);display:grid;place-items:center;font:800 20px var(--disp)}
+.pname{flex:1;min-width:0;border:0;border-bottom:1px dashed var(--line);background:none;font:600 21px var(--disp)}
+.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.box{--t:var(--good);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--card);box-shadow:0 2px 8px #0b3b2e12}
+.box.bad{--t:var(--bad)}
+.box h3{margin:0;padding:6px 10px;font-size:17px;background:var(--t);color:var(--card)}
+.sub{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 8px;padding:5px 10px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--t) 10%,var(--card))}
+.sub b{color:var(--t)}
+.row{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:start;padding:8px 10px;border-bottom:1px solid var(--line)}
+.row .n{font-weight:700;color:var(--t);font-size:14px;line-height:22px}
+.row textarea,.row input,.row select{border:0;background:transparent;color:var(--ink);padding:0;margin:0;min-width:0;border-radius:4px;font:500 15px/22px var(--body)}
+.row .t{width:100%;resize:none;overflow:hidden}
+.row input.v{width:8ch;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.row select.v{appearance:none;-webkit-appearance:none;width:24px;text-align:center;text-align-last:center;font-weight:700;color:var(--t);background:color-mix(in srgb,var(--t) 14%,var(--card));cursor:pointer}
+.row :is(textarea,input):focus{background:color-mix(in srgb,var(--gold) 16%,var(--card));outline:1px solid var(--gold)}
+.row button{position:absolute;right:2px;bottom:-9px;z-index:1;width:20px;height:20px;border-radius:50%;border:0;background:var(--bad);color:var(--card);line-height:1;padding:0;visibility:hidden}
+.row:focus-within button{visibility:visible}
+.add{margin:auto 8px 8px;border:0;color:var(--t);background:color-mix(in srgb,var(--t) 10%,var(--card));border-radius:8px;padding:6px;font-weight:600;font-size:14px}
+.row+.add{margin-top:auto}
+@media (max-width:560px){main{padding:8px}.proj{padding:6px}.quad{gap:6px}.box h3{padding:5px 8px;font-size:16px}.sub{padding:4px 8px;font-size:12px}.row{padding:7px 6px;gap:4px}.row textarea,.row input,.row select{font-size:13.5px}.row input.v{width:7.5ch}.row select.v{width:20px}}
+.net{margin-top:10px;border-radius:12px;background:var(--vault);color:var(--vault-ink);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.net b{font:800 24px var(--disp)}
+.pick{width:100%;margin-top:10px;border:2px solid var(--c);color:var(--c);background:none;border-radius:12px;padding:9px;font-weight:700}
+.chosen .pick{background:var(--gold);border-color:var(--gold);color:#1c1503}
+</style>
+<p class="tip">যেকোনো লেখা বা সংখ্যায় চাপ দিলেই বদলাতে পারবেন, তখন মোছার × বোতাম আসবে। সুবিধা-অসুবিধার পাশের রঙিন সংখ্যা হলো গুরুত্ব (১–৫)।</p>
+<div class="projects" id="projects"></div>
+<button type="button" id="addp">＋ নতুন প্রজেক্ট যোগ করুন</button>
+
+<style>
+.judge{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.judge h2{font:800 24px var(--disp);margin:0 0 4px}
+.verdict{font:600 20px/1.6 var(--disp);border-left:5px solid var(--gold);padding-left:14px;margin:12px 0}
+.why{margin:0;padding-left:20px}
+.slider{margin:14px 0}.slider input{width:100%;accent-color:var(--gold)}
+.slider div{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);gap:8px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:14px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+td.win{font-weight:700;background:color-mix(in srgb,var(--gold) 20%,transparent)}
+.bar{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:2px 0 8px}.bar i{display:block;height:100%;transition:width .4s}
+.how{font-size:13px;color:var(--mute);margin-bottom:0}
+</style>
+<section class="judge">
+  <h2>সিদ্ধান্ত</h2>
+  <div class="slider">
+    <label for="w">কোনটিকে বেশি গুরুত্ব দেবেন? <b id="wl"></b></label>
+    <input id="w" type="range" min="0" max="100" step="5">
+    <div><span>← সুবিধা-অসুবিধা</span><span>টাকার লাভ →</span></div>
+  </div>
+  <div id="bars"></div>
+  <p class="verdict" id="verdict" aria-live="polite"></p>
+  <ul class="why" id="why"></ul>
+  <div class="scroll"><table id="table"></table></div>
+  <p class="how">স্কোর (১০০-তে): লাভের স্কোর = সব প্রজেক্টের মধ্যে বড় লাভ বা লোকসানের তুলনায় হিসাব (শূন্য লাভ = ৫০)। গুণগত স্কোর = মোট গুরুত্বের কত শতাংশ সুবিধার দিকে। স্লাইডার অনুযায়ী দুটো মিশিয়ে চূড়ান্ত স্কোর। এটি সহায়ক হিসাব; ঝুঁকি, মূলধন ও বাজারও বিবেচনা করুন।</p>
+</section>
+<section class="saved">
+  <h2>আমার তুলনাসমূহ</h2>
+  <div class="saverow"><input id="cname" maxlength="80" placeholder="এই তুলনার নাম দিন" aria-label="তুলনার নাম"><button type="button" id="bsave">তুলনা সেভ করুন</button><button type="button" id="bsaveas" hidden>নতুন কপি</button></div>
+  <p id="msg" aria-live="polite"></p>
+  <ul id="slist"></ul>
+  <p id="snote"></p>
+</section>
+<style>
+.backup{background:linear-gradient(155deg,#2c292c,#19181a 70%);border:1px solid #ffffff14;border-radius:28px;box-shadow:var(--raise);padding:16px}
+.backup summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}.backup summary::-webkit-details-marker{display:none}
+.backup .ic{flex:none;width:44px;height:44px;border-radius:14px;background:var(--tan);color:#201408;display:grid;place-items:center;box-shadow:inset 0 1px 0 #fff9,0 4px 0 #7a5229}
+.backup summary b{display:block;font:600 19px var(--disp);color:var(--gold)}.backup summary small{color:var(--mute);font-size:13px;display:block;line-height:1.4}
+.backup summary>span:nth-child(2){flex:1;min-width:0}
+.chev{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid #ffffff22;display:grid;place-items:center;transition:transform .2s}.backup[open] .chev{transform:rotate(180deg)}
+.bk-body{border-top:1px solid var(--line);margin-top:14px;padding-top:6px;container-type:inline-size}
+.bk-body>p{font-size:14px;color:var(--mute)}
+.bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bk-grid button{display:flex;align-items:center;gap:10px;text-align:left;border-radius:16px;padding:12px;font-weight:700;line-height:1.35;min-width:0;background:linear-gradient(180deg,#38343a,#222023);border:1px solid #ffffff1a;box-shadow:inset 0 1px 0 #ffffff1f,0 4px 0 #0a090a,0 10px 18px #0009}
+.bk-grid button.main{background:var(--tan);color:#201408;border:0;box-shadow:inset 0 1px 0 #fff9,0 5px 0 #7a5229,0 12px 20px #0009}
+.bk-grid button small{display:block;font-weight:500;font-size:12px;opacity:.85}
+.bk-grid svg,.backup .ic svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.or{display:flex;align-items:center;gap:10px;margin:18px 0 12px;font-size:13px;color:var(--mute);text-align:center}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+#bktext{width:100%;min-height:110px;margin-top:12px;background:#141315;color:var(--ink);border:0;border-radius:12px;box-shadow:var(--sink);padding:10px;font:13px/1.5 monospace}
+#bktext[hidden],#bkgo[hidden],#bkfilebtn[hidden]{display:none}
+#bkgo{width:100%;margin-top:12px;background:var(--tan);color:#201408;border:0;border-radius:12px;padding:11px;font-weight:700}
+#bkmsg{color:var(--gold)!important;margin:12px 0 0}#bkmsg:empty{display:none}
+@container (max-width:380px){.bk-grid{gap:8px}.bk-grid button{padding:10px 8px;gap:7px;font-size:14px}}
+</style>
+<details class="backup" id="backup">
+  <summary>
+    <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+    <span><b>ডেটা ব্যাকআপ ও রিস্টোর</b><small>আপনার সব তুলনা ও প্রজেক্টের তথ্য সুরক্ষিত রাখুন</small></span>
+    <span class="chev" aria-hidden="true">⌄</span>
+  </summary>
+  <div class="bk-body">
+    <p>ব্যাকআপে সেভ করা সব তুলনা এবং বর্তমান পাতার তথ্য থাকে। রিস্টোর করলে সেগুলো ফিরে আসবে।</p>
+    <div class="bk-grid">
+      <button type="button" class="main" id="bkfilebtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5l5 5 5-5M5 20h14"/></svg><span>ব্যাকআপ ফাইল<small>ডাউনলোড</small></span></button>
+      <button type="button" id="bkpick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg><span>রিস্টোর করুন<small>ফাইল থেকে</small></span></button>
+    </div>
+    <input type="file" id="bkinput" accept=".json,.txt,application/json,text/plain" hidden>
+    <div class="or">অথবা কপি-পেস্ট পদ্ধতিতে</div>
+    <div class="bk-grid">
+      <button type="button" id="bkcopy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg><span>ব্যাকআপ কপি করুন</span></button>
+      <button type="button" id="bkpaste"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 3h6v4H9zM9 14l2 2 4-4"/></svg><span>পেস্ট করে রিস্টোর</span></button>
+    </div>
+    <textarea id="bktext" hidden aria-label="ব্যাকআপের লেখা"></textarea>
+    <p id="bkmsg" aria-live="polite"></p>
+    <button type="button" id="bkgo" hidden></button>
+  </div>
+</details>
+<style>
+.modes{align-self:center;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.modes button{border:0;background:none;color:var(--mute);border-radius:99px;padding:3px 14px 2px;font-size:12px;line-height:1.5}
+.modes button[aria-pressed="true"]{background:var(--tan);color:#201408;font-weight:700}
+/* light mode: same layout, cream and caramel */
+:root[data-mode="light"]{--bg:#f3eee6;--card:#fffdf9;--ink:#2a2118;--mute:#6f6255;--line:#e6dac8;--gold:#8a5a1e;--a:#b57f44;--b:#b57f44;--good:#8a5a1e;--bad:#8a5a1e;color-scheme:light;
+--raise:inset 0 1px 0 #fff,0 2px 0 #e3d5c0,0 10px 22px #6b4a2118,0 24px 44px #6b4a2112;
+--sink:inset 0 1px 4px #6b4a211f,inset 0 0 0 1px #eadfce}
+:root[data-mode="light"] body{background:radial-gradient(1000px 600px at 50% -10%,#fff8ea 0,transparent 65%),var(--bg);background-attachment:fixed}
+:root[data-mode="light"] :is(header,.proj,.judge,.saved,.backup){background:linear-gradient(155deg,#fffefb,#fbf6ee);border-color:#e9ddca}
+:root[data-mode="light"] :is(.side,.box){background:linear-gradient(165deg,#fff,#fbf6ed);border-color:#e9ddca}
+:root[data-mode="light"] .side.lead{border-color:#c8914f;box-shadow:var(--raise),0 0 0 2px #c8914f,0 0 30px #d9a86c66}
+:root[data-mode="light"] :is(.ring,.lead .ring){background:radial-gradient(closest-side,#fff 72%,#f3eadc 75%,transparent 77%),conic-gradient(#c8914f calc(var(--p)*1%),#eee3d2 0);filter:drop-shadow(0 8px 8px #6b4a2126)}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsaveas,#slist button,.bk-grid button:not(.main)){background:linear-gradient(180deg,#fff,#f5ede0);border-color:#e3d3ba;box-shadow:inset 0 1px 0 #fff,0 3px 0 #dccbae,0 6px 12px #6b4a2118}
+:root[data-mode="light"] .add{color:var(--gold)}
+:root[data-mode="light"] :is(.row,#cname,#bktext,#slist li,.verdict){background:#f7f1e7}
+:root[data-mode="light"] .verdict{border-left:5px solid #c8914f}
+:root[data-mode="light"] :is(.sub,.bar){background:#f7f1e7;border-color:#e3d3ba}
+:root[data-mode="light"] .rule{background:#e3d3ba}
+:root[data-mode="light"] :is(.net,.p1 .net,.chosen .pick,#bsave,#addp,.bk-grid button.main){background:var(--tan);color:#201408;box-shadow:inset 0 1px 0 #fff9,0 4px 0 #a9773f,0 10px 18px #6b4a2130}
+:root[data-mode="light"] #slist li.cur{border-color:#c8914f}
+:root[data-mode="light"] .chev{border-color:#e3d3ba}
+:root[data-mode="light"] :is(header,.side,.tools button){color:var(--ink)}
+:root[data-mode="light"] td.win{background:#d9a86c38}
+</style>
+<style>
+/* light mode: pure white, emerald and orange. dark mode untouched */
+:root[data-mode="light"]{--bg:#fff;--card:#fff;--ink:#121614;--mute:#5c6662;--line:#ecefee;--gold:#0b6248;
+--em:linear-gradient(145deg,#12845f,#0a5a43 55%,#043526);--or:linear-gradient(145deg,#ffd08e,#ffa640 55%,#f5850f);--tan:var(--em);
+--raise:0 1px 2px #0f1f1a0f,0 10px 24px #0f1f1a12,0 30px 60px #0f1f1a0d;--sink:inset 0 0 0 1px #edf0ef}
+:root[data-mode="light"] body{background:#fff}
+:root[data-mode="light"] :is(header,.proj,.judge,.saved,.backup,.side,.box){background:#fff;border:1px solid #eef1f0;box-shadow:var(--raise)}
+:root[data-mode="light"] header h1::after{background:var(--or)}
+:root[data-mode="light"] #sample{color:#a24f00}
+:root[data-mode="light"] .side.lead{background:var(--em);color:#fff;border:0;box-shadow:0 18px 40px #0a5a4355}
+:root[data-mode="light"] .side.lead small{color:#d8eee6}
+:root[data-mode="light"] .side :is(.ring){background:radial-gradient(closest-side,#fff 72%,#fff 76%,transparent 77%),conic-gradient(#0f7a57 calc(var(--p)*1%),#e8eeec 0);color:#0a5a43}
+:root[data-mode="light"] .side.lead .ring{background:radial-gradient(closest-side,#fff 76%,transparent 77%),conic-gradient(#ffa640 calc(var(--p)*1%),#ffffff40 0)}
+:root[data-mode="light"] :is(.tag,.vs){background:var(--or);color:#2b1600}
+:root[data-mode="light"] .tag:empty{background:none}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsaveas,#slist button,.bk-grid button:not(.main)){background:#fff;color:#121614;border:1px solid #e6eae8;border-radius:99px;box-shadow:0 2px 4px #0f1f1a0d,0 8px 18px #0f1f1a12}
+:root[data-mode="light"] .add{color:#0b6248}:root[data-mode="light"] .box.bad .add{color:#9a4a00}
+:root[data-mode="light"] :is(.badge,.net,.p1 .net,.chosen .pick,#bsave,#addp,.bk-grid button.main,.backup .ic,.modes button[aria-pressed="true"]){background:var(--em);color:#fff;box-shadow:0 10px 22px #0a5a4340;border:0}
+:root[data-mode="light"] :is(.pick,.chosen .pick,#bsave,#addp){border-radius:99px}
+:root[data-mode="light"] .box h3{background:var(--em);color:#fff;padding:11px 10px}
+:root[data-mode="light"] .box.bad h3{background:var(--or);color:#2b1600}
+:root[data-mode="light"] .box h3 i{background:#fff;color:#0a5a43}:root[data-mode="light"] .box.bad h3 i{color:#b35400}
+:root[data-mode="light"] .sub{background:#fff;border-color:#e6eae8;box-shadow:0 4px 12px #0f1f1a0f}
+:root[data-mode="light"] .sub>span:first-child{background:var(--em);color:#fff}
+:root[data-mode="light"] .box.bad .sub>span:first-child{background:var(--or);color:#2b1600}
+:root[data-mode="light"] .sub b{color:#121614}
+:root[data-mode="light"] .rule{background:#e9edec}
+:root[data-mode="light"] :is(.row,#cname,#bktext,#slist li){background:#f7f9f8;box-shadow:var(--sink)}
+:root[data-mode="light"] .row select.v{background:var(--em);color:#fff}
+:root[data-mode="light"] .box.bad .row select.v{background:var(--or);color:#2b1600}
+:root[data-mode="light"] .box.bad .row .n{color:#a24f00}
+:root[data-mode="light"] .row button{background:var(--em);color:#fff}
+:root[data-mode="light"] .verdict{background:var(--em)!important;color:#fff;border:0!important;border-radius:18px;box-shadow:0 14px 30px #0a5a4340}
+:root[data-mode="light"] .bar{background:#eef1f0;box-shadow:none}:root[data-mode="light"] .bar i{background:linear-gradient(90deg,#0a5a43,#12845f 60%,#ffa640)!important}
+:root[data-mode="light"] #w{accent-color:#0f7a57}
+:root[data-mode="light"] td.win{background:#e9f5f0}
+:root[data-mode="light"] :is(.credit b,.saved h2,.judge h2,.backup summary b){color:#0b6248}
+:root[data-mode="light"] .credit::before{background:linear-gradient(90deg,transparent,#ffa640,transparent)}
+</style>
+<div class="modes" role="group" aria-label="রঙের মোড">
+  <button type="button" data-setmode="light">☀ লাইট</button>
+  <button type="button" data-setmode="dark">☾ ডার্ক</button>
+</div>
+<script>
+(()=>{const KEY='project-bachai-mode';
+const set=m=>{document.documentElement.dataset.mode=m;document.querySelectorAll('[data-setmode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.setmode===m))};
+let m='dark';try{m=localStorage.getItem(KEY)||m}catch(e){}
+set(m);
+document.querySelectorAll('[data-setmode]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();set(b.dataset.setmode);try{localStorage.setItem(KEY,b.dataset.setmode)}catch(x){}}));
+})();
+</script>
+<style>
+.credit{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 14px;font-size:12px;letter-spacing:.06em;color:var(--mute);text-align:center}
+.credit::before{content:"";width:min(220px,60%);height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.credit b{color:var(--gold);font-size:14px;font-weight:700}
+</style>
+<footer class="credit" lang="en"><span>Designed &amp; Developed by <b>Abhi</b></span></footer>
+</main>
+<style>
+body{background:radial-gradient(900px 500px at 10% -5%,#1b2c55 0,transparent 60%),radial-gradient(800px 500px at 100% 20%,#2a2038 0,transparent 60%),var(--bg);background-attachment:fixed}
+header{background:linear-gradient(135deg,#16254a,#0b1328 65%);border:1px solid #e6c17255;border-bottom:1px solid #e6c17255;box-shadow:0 24px 60px #0008,inset 0 1px 0 #fff1;justify-content:center;text-align:center;padding:26px 16px}
+header>div:first-child{flex:1 1 100%}header p{margin-inline:auto}
+header h1{background:linear-gradient(180deg,#fff3cf,#e6c172 55%,#b98d3c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tools{justify-content:center}.tools button{border-color:#e6c17266;background:#ffffff08}
+.board{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch;order:2}
+.tools{order:3;flex:1 1 100%}
+.side{--c:var(--a);background:#ffffff09;border:1px solid var(--line);border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.side.s1{--c:var(--b)}.side.lead{border-color:var(--c);box-shadow:0 0 28px color-mix(in srgb,var(--c) 35%,transparent)}
+.ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,#0e1831 76%,transparent 78%),conic-gradient(var(--c) calc(var(--p)*1%),#ffffff14 0);font:800 30px var(--disp);color:var(--c)}
+.side strong{font:600 16px/1.4 var(--disp);overflow-wrap:anywhere}
+.side small{color:var(--mute);font-size:13px}.side b{font-size:20px}
+.tag{font-size:12px;font-weight:700;border-radius:99px;padding:1px 12px;background:var(--c);color:#111827;min-height:20px}
+.tag:empty{background:none}
+.vs{align-self:center;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:800 15px var(--disp);color:#1d1503;background:linear-gradient(145deg,#fff0c2,#c99a45)}
+.proj,.judge{background:linear-gradient(180deg,#121e37,#0c1428);border:1px solid var(--line);box-shadow:0 20px 50px #0007}
+.proj{border-top:3px solid var(--c);border-radius:20px}
+.badge{background:linear-gradient(145deg,color-mix(in srgb,var(--c) 60%,#fff),var(--c));color:#0d1426;border-radius:50%}
+.pname{color:var(--c)}
+.box{background:#0d162b;border-color:color-mix(in srgb,var(--t) 35%,var(--line));border-radius:14px;box-shadow:none}
+.box h3,.box.bad h3{display:flex;align-items:center;gap:7px;background:linear-gradient(135deg,color-mix(in srgb,var(--t) 28%,#0d162b),#0d162b);color:var(--t);font-family:var(--disp);border-bottom:2px solid var(--t)}
+.box h3 i{flex:none;width:22px;height:22px;border-radius:7px;background:var(--t);color:#0b1223;display:grid;place-items:center;font:700 15px/1 system-ui}
+.sub{background:#ffffff06}.sub b{font-size:14px}
+.add{background:transparent;border:1px dashed color-mix(in srgb,var(--t) 55%,transparent)}
+.net{background:linear-gradient(120deg,#f7e2a6,#d4a74f);color:#1c1503;font-weight:600;box-shadow:0 10px 26px #e6c17233}
+.p1 .net{background:linear-gradient(120deg,#cfdcff,#7f9fee)}
+.pick{background:#ffffff08}.pick:hover{background:color-mix(in srgb,var(--c) 18%,transparent)}
+.chosen .pick{background:linear-gradient(120deg,#f7e2a6,#d4a74f);border-color:var(--gold);color:#1c1503}
+.judge h2{color:var(--gold)}.verdict{background:#e6c17214;border-radius:0 12px 12px 0;padding:12px 14px}
+@media (max-width:560px){header{padding:18px 8px}.ring{width:76px;height:76px;font-size:23px}.side strong{font-size:14px}.side b{font-size:17px}.vs{width:32px;height:32px;font-size:12px}.board{gap:6px}.box h3 i{width:18px;height:18px;font-size:12px}}
+</style>
+
+<style>
+/* 3D charcoal + caramel skin; layout unchanged */
+:root{--bg:#111012;--card:#1f1d20;--ink:#f6f1ea;--mute:#b3aaa0;--line:#35312f;--vault:#211f22;--gold:#d9a86c;--a:#d9a86c;--b:#d9a86c;--good:#d9a86c;--bad:#d9a86c;--disp:"Noto Serif Bengali",serif;
+--raise:inset 0 1px 0 #ffffff1f,inset 0 -2px 0 #0007,0 2px 0 #0a090a,0 14px 24px #000a,0 34px 60px #0007;
+--sink:inset 0 3px 8px #000b,inset 0 -1px 0 #ffffff12;
+--tan:linear-gradient(180deg,#f0cb97,#d29d5e 60%,#b57f44)}
+body{background:radial-gradient(1000px 600px at 50% -10%,#34302e 0,transparent 65%),var(--bg);background-attachment:fixed}
+header,.proj,.judge{background:linear-gradient(155deg,#2c292c,#19181a 70%);border:1px solid #ffffff14;border-radius:28px;box-shadow:var(--raise)}
+header h1{background:none;color:var(--ink);font-weight:600}
+header h1::after{content:"";display:block;width:64px;height:3px;margin:8px auto 0;border-radius:3px;background:var(--tan)}
+#sample{color:var(--gold)}
+.board{perspective:900px;padding:8px 0}
+.side,.side.s1{background:linear-gradient(160deg,#343033,#1c1a1d);border:1px solid #ffffff14;border-radius:22px;box-shadow:var(--raise);transform:rotateY(7deg);transition:transform .35s}
+.side.s1{transform:rotateY(-7deg)}.side:hover{transform:rotateY(0) translateY(-5px)}
+.side.lead{border-color:var(--gold);box-shadow:var(--raise),0 0 34px #d9a86c55}
+.ring,.lead .ring{filter:drop-shadow(0 10px 10px #000a);background:radial-gradient(closest-side,#242225 72%,#111 75%,transparent 77%),conic-gradient(#e6b87d calc(var(--p)*1%),#ffffff17 0)}
+.tag{background:var(--tan);color:#201408}.tag:empty{background:none}
+.vs{background:var(--tan);box-shadow:var(--raise)}
+.tools button,.pick{background:linear-gradient(180deg,#38343a,#222023);border:1px solid #ffffff1a;color:var(--ink);box-shadow:inset 0 1px 0 #ffffff1f,0 4px 0 #0a090a,0 10px 18px #0009}
+.tools button:active,.pick:active,.add:active{transform:translateY(3px);box-shadow:var(--sink)}
+.proj{border-top:1px solid #ffffff14}
+.badge{background:var(--tan);color:#201408;box-shadow:var(--raise)}
+.pname{color:var(--ink);border-bottom:1px solid var(--line)}
+.box{background:linear-gradient(170deg,#282529,#1a191b);border:1px solid #ffffff12;border-radius:18px;box-shadow:var(--raise)}
+.box h3,.box.bad h3{background:linear-gradient(180deg,#37322f,#252225);color:var(--gold);border-bottom:1px solid #d9a86c55}
+.box h3 i{background:var(--tan);color:#201408;border-radius:50%;box-shadow:0 3px 6px #000a,inset 0 1px 0 #fff8}
+.sub{background:#00000030}.sub b{color:var(--gold)}
+.row{margin:6px 6px 0;border:0;border-radius:11px;background:#141315;box-shadow:var(--sink)}
+.row .n{color:var(--gold)}
+.row select.v,.box.bad .row select.v{background:var(--tan);color:#201408;box-shadow:0 2px 5px #000a}
+.row button{background:var(--tan);color:#201408}
+.add{margin-top:10px;border:1px solid #ffffff17;background:linear-gradient(180deg,#343035,#232124);color:var(--gold);box-shadow:inset 0 1px 0 #ffffff1c,0 4px 0 #0a090a,0 8px 14px #0008;margin-bottom:12px}
+.row+.add{margin-top:auto}.row:last-of-type{margin-bottom:10px}
+.net,.p1 .net,.chosen .pick{background:var(--tan);color:#201408;border:0;box-shadow:inset 0 1px 0 #fff9,0 5px 0 #7a5229,0 16px 26px #000a}
+.chosen{box-shadow:var(--raise),0 0 0 2px var(--gold)!important}
+.verdict{background:#141315;border-left:5px solid var(--gold);box-shadow:var(--sink)}
+.bar{background:#0f0e10;box-shadow:var(--sink)}.bar i{background:var(--tan)!important;border-radius:99px}
+td.win{background:#d9a86c2b}
+@media (max-width:560px){header,.proj,.judge{border-radius:20px}.row{margin:5px 4px 0;padding:7px 5px}.side{transform:rotateY(5deg)}.side.s1{transform:rotateY(-5deg)}}
+</style>
+<style>
+.saved{background:linear-gradient(155deg,#2c292c,#19181a 70%);border:1px solid #ffffff14;border-radius:28px;box-shadow:var(--raise);padding:18px}
+.saved h2{margin:0 0 10px;font:600 21px var(--disp);color:var(--gold)}
+.saverow{display:flex;gap:10px;flex-wrap:wrap}
+#cname{flex:1 1 200px;min-width:0;background:#141315;border:0;border-radius:12px;box-shadow:var(--sink);padding:10px 14px}
+#bsave,#addp{background:var(--tan);color:#201408;border:0;border-radius:12px;padding:10px 18px;font-weight:700;box-shadow:inset 0 1px 0 #fff9,0 5px 0 #7a5229,0 12px 20px #0009}
+#bsaveas,#slist button{background:linear-gradient(180deg,#38343a,#222023);border:1px solid #ffffff1a;border-radius:10px;padding:7px 14px;box-shadow:0 3px 0 #0a090a}
+#bsave:disabled,#bsaveas:disabled{opacity:.5;cursor:wait}
+#msg{margin:8px 0 0;color:var(--gold);font-size:14px}#msg:empty{display:none}
+#slist{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px;max-height:300px;overflow:auto}
+#slist li{display:flex;align-items:center;gap:8px;background:#141315;border:1px solid #ffffff0f;border-radius:14px;padding:10px 12px;box-shadow:var(--sink)}
+#slist li.cur{border-color:var(--gold)}
+#slist li div{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}#slist small,#snote,#slist .none{color:var(--mute);font-size:13px}
+#snote{margin:10px 0 0}
+#addp{align-self:center;font-size:17px;padding:13px 28px}#addp[hidden]{display:none}
+.delp{flex:none;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:2px 10px;font-size:13px}
+.board.many{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.board.many .side{transform:none}.board.many .side:hover{transform:translateY(-5px)}
+.scroll th,.scroll td{min-width:110px}
+</style>
+<style>
+/* saved panel: aligned buttons, name on its own line when narrow */
+.saved .saverow button{flex:1 1 130px}#cname{flex:1 1 100%}
+@media (min-width:700px){#cname{flex:1 1 300px}.saved .saverow button{flex:0 0 auto}}
+.saved{container-type:inline-size}
+@container (max-width:420px){#slist li{display:grid;grid-template-columns:1fr 1fr}#slist li div{grid-column:1/-1}#slist li.none{display:block}}
+</style>
+<style>
+/* compact backup panel */
+.chev{font-size:0!important}.chev::after{content:"";width:6px;height:6px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateY(-2px) rotate(45deg)}
+.backup{border-radius:18px;padding:10px 12px}
+.backup summary{gap:9px}.backup .ic{width:30px;height:30px;border-radius:9px;box-shadow:inset 0 1px 0 #fff9,0 2px 0 #7a5229}
+.backup .ic svg{width:16px;height:16px}
+.backup summary b{font-size:14px;line-height:1.4}.backup summary small{font-size:11px;line-height:1.35}
+.chev{width:24px;height:24px;font-size:13px}
+.bk-body{margin-top:8px;padding-top:2px}.bk-body>p{font-size:12px;line-height:1.45;margin:8px 0}
+.bk-grid{gap:8px}
+.bk-grid button,.bk-grid button.main{gap:6px;padding:6px 8px;border-radius:10px;font-size:12px;line-height:1.3;font-weight:600}
+.bk-grid button{box-shadow:inset 0 1px 0 #ffffff1f,0 2px 0 #0a090a,0 5px 9px #0008}
+.bk-grid button.main{box-shadow:inset 0 1px 0 #fff9,0 2px 0 #7a5229,0 5px 9px #0008}
+.bk-grid button small{font-size:10px}.bk-grid svg{width:15px;height:15px}
+.or{margin:10px 0 8px;font-size:11px}
+#bktext{min-height:70px;margin-top:8px;font-size:11px}
+#bkgo{margin-top:8px;padding:7px;font-size:13px}#bkmsg{font-size:12px;margin-top:8px}
+@container (max-width:380px){.bk-grid{gap:6px}.bk-grid button{padding:6px;gap:5px;font-size:12px}}
+</style>
+<style>
+/* one-line summary capsule: count | total */
+.sub{display:flex;flex-wrap:nowrap;gap:0;margin:8px 6px 2px;padding:0;height:28px;border:1px solid #d9a86c59;border-radius:99px;overflow:hidden;background:#0f0e10}
+.sub>span{display:flex;align-items:center;justify-content:center;white-space:nowrap;min-width:0}
+.sub>span:first-child{flex:none;padding:0 10px;background:var(--tan);color:#201408;font-weight:700;font-size:12px}
+.sub>span:last-child{flex:1;font-size:0;padding:0 6px}
+.sub b{font-size:13px;color:var(--gold)}.sub b[id$="pros"]::after,.sub b[id$="cons"]::after{content:" পয়েন্ট"}
+@container (max-width:200px){.sub{margin:6px 4px 0;height:25px}.sub>span:first-child{padding:0 7px;font-size:11px}.sub b{font-size:11.5px}
+ .row{gap:4px;padding:6px 5px}.row .n{font-size:11px}.row textarea,.row input,.row select{font-size:12px}.row input.v{width:8.5ch}.row select.v{width:18px}}
+.box{container-type:inline-size}
+</style>
+<style>
+/* thin divider sits under the summary capsule */
+.box h3,.box.bad h3{border-bottom:0;background:none;padding-bottom:0}
+.rule{width:calc(100% - 16px);height:1px;border:0;margin:8px auto 2px;background:#d9a86c59}
+</style>
+<style>
+/* optical vertical centring for Bengali text in the capsule */
+.sub{height:30px}
+.sub>span,.sub>span:first-child,.sub>span:last-child{line-height:1;padding-top:3px;padding-bottom:0}
+.sub b{line-height:1.2;font-size:12.5px}.sub>span:first-child{font-size:12.5px}
+@container (max-width:200px){.sub{height:28px}.sub b,.sub>span:first-child{font-size:12px}}
+</style>
+<style>
+/* light mode: sage neumorphism, after the reference image. dark mode untouched */
+:root[data-mode="light"]{--bg:#e6e4e1;--card:#e6e4e1;--ink:#1f1e1d;--mute:#4b4a47;--line:#ccc9c3;--gold:#474643;--a:#615f5c;--b:#615f5c;--good:#474643;--bad:#474643;
+--olive:#615f5c;--on:#fafaf9;--tan:var(--olive);
+--disp:"Poppins","Hind Siliguri",sans-serif;--body:"Poppins","Hind Siliguri",system-ui,sans-serif;
+--raise:-7px -7px 16px #fbfbfad9,9px 11px 22px #6f6d6866,inset 1.5px 1.5px 1px #fbfbfb;
+--soft:-3px -3px 7px #fbfbfa,4px 5px 10px #6f6d685c,inset 1px 1px 1px #fbfbfb;
+--sink:inset 3px 3px 7px #6f6d684d,inset -3px -3px 7px #fbfbfad9}
+:root[data-mode="light"] body{background:var(--bg)}
+:root[data-mode="light"] :is(header,.proj,.judge,.saved,.backup,.side,.box){background:var(--bg);color:var(--ink);border:0;border-radius:24px;box-shadow:var(--raise)}
+:root[data-mode="light"] .box{border-radius:20px}
+:root[data-mode="light"] header h1{color:var(--ink);font-weight:700}
+:root[data-mode="light"] header h1::after,:root[data-mode="light"] .credit::before{background:var(--olive)}
+:root[data-mode="light"] :is(#sample,.saved h2,.judge h2,.backup summary b,.credit b,#msg,.pname){color:var(--ink)}
+:root[data-mode="light"] #bkmsg{color:var(--ink)!important}
+:root[data-mode="light"] .side.lead{background:var(--olive);color:var(--on);box-shadow:var(--raise)}
+:root[data-mode="light"] .side.lead small{color:#ebeae8}
+:root[data-mode="light"] .side .ring{background:radial-gradient(closest-side,var(--bg) 74%,transparent 76%),conic-gradient(var(--olive) calc(var(--p)*1%),#cfccc6 0);color:var(--ink);filter:drop-shadow(3px 4px 6px #6f6d6866)}
+:root[data-mode="light"] .side.lead .ring{background:radial-gradient(closest-side,var(--bg) 74%,transparent 76%),conic-gradient(#1f1e1d calc(var(--p)*1%),#b8b4ac 0)}
+:root[data-mode="light"] :is(.tag,.vs){background:var(--olive);color:var(--on)}
+:root[data-mode="light"] .side.lead .tag{background:var(--bg);color:var(--ink)}
+:root[data-mode="light"] .tag:empty{background:none}
+:root[data-mode="light"] .proj{border-top:0}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsaveas,#slist button,.delp,.bk-grid button:not(.main),#addp){background:var(--bg);color:var(--ink);border:0;border-radius:99px;box-shadow:var(--soft)}
+:root[data-mode="light"] .box.bad .add{color:var(--ink)}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsave,#bsaveas,#addp,.bk-grid button):active{box-shadow:var(--sink)}
+:root[data-mode="light"] :is(.badge,.box h3 i,.backup .ic){background:var(--bg);color:var(--ink);border-radius:50%;box-shadow:var(--soft)}
+:root[data-mode="light"] .box.bad h3 i{color:var(--ink)}
+:root[data-mode="light"] .box h3,:root[data-mode="light"] .box.bad h3{background:none;color:var(--ink);border:0;padding:11px 10px 2px}
+:root[data-mode="light"] .sub{background:var(--bg);border:0;box-shadow:var(--sink)}
+:root[data-mode="light"] .sub>span:first-child,:root[data-mode="light"] .box.bad .sub>span:first-child{background:var(--olive);color:var(--on)}
+:root[data-mode="light"] .sub b{color:var(--ink)}
+:root[data-mode="light"] .rule{background:var(--line)}
+:root[data-mode="light"] :is(.row,#cname,#bktext,#slist li){background:var(--bg);color:var(--ink);border:0;box-shadow:var(--sink)}
+:root[data-mode="light"] #slist li.cur{outline:2px solid var(--olive)}
+:root[data-mode="light"] .row .n,:root[data-mode="light"] .box.bad .row .n{color:var(--olive)}
+:root[data-mode="light"] .row select.v,:root[data-mode="light"] .box.bad .row select.v,:root[data-mode="light"] .row button{background:var(--olive);color:var(--on);box-shadow:var(--soft)}
+:root[data-mode="light"] :is(.net,.p1 .net,.chosen .pick,#bsave,.bk-grid button.main,#bkgo,.modes button[aria-pressed="true"]){background:var(--olive);color:var(--on);border:0;box-shadow:var(--soft)}
+:root[data-mode="light"] .chosen{box-shadow:var(--raise),0 0 0 2.5px var(--olive)!important}
+:root[data-mode="light"] .verdict{background:var(--olive)!important;color:var(--on);border:0!important;border-radius:18px;box-shadow:var(--soft)}
+:root[data-mode="light"] .bar{background:var(--bg);box-shadow:var(--sink)}
+:root[data-mode="light"] .bar i{background:var(--olive)!important}
+:root[data-mode="light"] #w{accent-color:#615f5c}
+:root[data-mode="light"] td.win{background:#d1cec9}
+:root[data-mode="light"] .modes{background:var(--bg);border:0;box-shadow:var(--sink)}
+:root[data-mode="light"] .chev{border:0;box-shadow:var(--soft)}
+</style>
+<style>
+/* light mode: deeper 3D relief, same colours */
+:root[data-mode="light"]{
+--raise:-9px -9px 18px #fbfbfb,12px 14px 26px #55535085,inset 2px 2px 2px #fbfbfb,inset -2px -2px 4px #8e8b8666;
+--soft:-4px -4px 8px #fbfbfb,5px 7px 12px #55535080,inset 2px 2px 2px #fbfbfb,inset -2px -2px 3px #8e8b8666;
+--sink:inset 4px 4px 8px #55535075,inset -4px -4px 8px #fbfbfb}
+:root[data-mode="light"] :is(header,.proj,.judge,.saved,.backup,.side,.box){background:linear-gradient(145deg,#eeedeb,#dedcd8)}
+:root[data-mode="light"] .side.lead{background:linear-gradient(145deg,#706e69,#54524f)}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsaveas,#slist button,.delp,.bk-grid button:not(.main),#addp,.badge,.box h3 i,.backup .ic){background:linear-gradient(145deg,#f6f5f4,#dad7d3)}
+:root[data-mode="light"] :is(.net,.p1 .net,.chosen .pick,#bsave,.bk-grid button.main,#bkgo,.modes button[aria-pressed="true"],.vs,.row select.v,.box.bad .row select.v,.sub>span:first-child,.box.bad .sub>span:first-child){background:linear-gradient(145deg,#72706c,#4e4d4a);box-shadow:-3px -3px 7px #fbfbfb,5px 7px 12px #55535080,inset 1.5px 1.5px 1px #bbb7af,inset -2px -2px 4px #302f2e}
+:root[data-mode="light"] .chosen{box-shadow:var(--raise),0 0 0 2.5px var(--olive)!important}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsave,#bsaveas,#addp,.bk-grid button):active{box-shadow:var(--sink)}
+</style>
+<style>
+/* light mode: separate the four boxes */
+:root[data-mode="light"] .proj{background:#d3d1cb;padding:10px}
+:root[data-mode="light"] .quad{gap:12px}
+:root[data-mode="light"] .box{background:#f5f5f3;border:1.5px solid #87847f;box-shadow:0 3px 0 #a6a096,0 5px 8px #47464340}
+@media (max-width:560px){:root[data-mode="light"] .proj{padding:8px}:root[data-mode="light"] .quad{gap:10px}}
+</style>
+<style>
+/* light mode: finishing across header, scores, decision, table, saved */
+:root[data-mode="light"] header h1{letter-spacing:0;font-size:clamp(28px,5vw,44px)}
+:root[data-mode="light"] header h1::after{width:80px;height:4px;border-radius:9px}
+:root[data-mode="light"] :is(header p,.tip){color:var(--mute)}
+:root[data-mode="light"] .side{border:1.5px solid #aeaaa0}
+:root[data-mode="light"] .side b{font-size:21px;font-weight:700}
+:root[data-mode="light"] :is(.judge h2,.saved h2){display:flex;align-items:center;gap:10px;font-weight:700}
+:root[data-mode="light"] :is(.judge h2,.saved h2)::before{content:"";width:6px;height:24px;border-radius:9px;background:var(--olive)}
+:root[data-mode="light"] #w{appearance:none;-webkit-appearance:none;height:12px;border-radius:99px;background:#d9d7d3;box-shadow:var(--sink);margin:14px 0}
+:root[data-mode="light"] #w::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--olive);border:4px solid #f7f7f6;box-shadow:0 3px 8px #47464380}
+:root[data-mode="light"] #w::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--olive);border:4px solid #f7f7f6;box-shadow:0 3px 8px #47464380}
+:root[data-mode="light"] .bar{height:16px;margin:5px 0 14px}
+:root[data-mode="light"] .verdict{padding:16px 18px;font-weight:600}
+:root[data-mode="light"] .why{list-style:none;padding:0}
+:root[data-mode="light"] .why li{margin:8px 0;padding:9px 14px;border-radius:12px;background:#f5f5f3;border-left:4px solid var(--olive)}
+:root[data-mode="light"] .scroll{border:1.5px solid #aeaaa0;border-radius:16px;background:#f5f5f3;margin-top:14px}
+:root[data-mode="light"] table{margin:0}
+:root[data-mode="light"] th{background:var(--olive);color:#fff}
+:root[data-mode="light"] tr:nth-child(odd) td{background:#e9e8e5}
+:root[data-mode="light"] tr td.win{background:#cac7c1}
+:root[data-mode="light"] .how{margin-top:12px}
+:root[data-mode="light"] .credit b{letter-spacing:.04em}
+@media (hover:hover){:root[data-mode="light"] :is(.tools button,.pick,.add,#addp,#bsave,#bsaveas,#slist button):hover{filter:brightness(1.05)}}
+</style>
+<style>
+/* light mode: thicker extruded 3D edges */
+:root[data-mode="light"] :is(header,.proj,.judge,.saved,.backup){box-shadow:inset 2px 2px 2px #fbfbfb,0 7px 0 #8d8b86,0 16px 24px #4746436b}
+:root[data-mode="light"] :is(.box,.side){box-shadow:inset 2px 2px 2px #fbfbfb,inset -2px -3px 4px #8e8b8666,0 6px 0 #7e7b76,0 11px 12px #47464366}
+:root[data-mode="light"] .quad{row-gap:18px}
+:root[data-mode="light"] .chosen{box-shadow:0 0 0 2.5px var(--olive),0 7px 0 #54524f,0 16px 24px #4746436b!important}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsaveas,#slist button,.delp,.bk-grid button:not(.main),#addp){box-shadow:inset 2px 2px 2px #fbfbfb,inset -2px -2px 3px #8e8b8666,0 5px 0 #7e7b76,0 9px 10px #47464366}
+:root[data-mode="light"] :is(.net,.p1 .net,.chosen .pick,#bsave,.bk-grid button.main,#bkgo,.verdict){box-shadow:inset 2px 2px 2px #bbb7af,inset -2px -3px 4px #302f2e,0 5px 0 #343331,0 10px 12px #47464370!important}
+:root[data-mode="light"] :is(.badge,.box h3 i,.ring,.row select.v,.vs){box-shadow:inset 2px 2px 2px #ffffff99,inset -2px -2px 4px #302f2e66,0 4px 0 #696762,0 6px 8px #47464366}
+:root[data-mode="light"] :is(.tools button,.pick,.add,#bsave,#bsaveas,#addp,.bk-grid button):active{transform:translateY(4px);box-shadow:var(--sink)!important}
+</style>
+<style>
+/* light mode: stronger, meaningful text colours */
+:root[data-mode="light"]{--ink:#0d0d0d;--mute:#333230}
+:root[data-mode="light"] :is(header h1,.judge h2,.saved h2,.pname,.box h3){color:#292827!important;font-weight:700}
+:root[data-mode="light"] .row :is(textarea,input.v){color:#0d0d0d;font-weight:600}
+:root[data-mode="light"] .row input.v{font-weight:700}
+:root[data-mode="light"] .box input.v{color:#0b5a2a}
+:root[data-mode="light"] .box.bad input.v{color:#8c2f0c}
+:root[data-mode="light"] .box.bad h3{color:#7a2a0c!important}
+:root[data-mode="light"] .sub b{color:#0b5a2a;font-weight:700}
+:root[data-mode="light"] .box.bad .sub b{color:#8c2f0c}
+:root[data-mode="light"] .side:not(.lead) b{color:#0b5a2a}
+:root[data-mode="light"] ::placeholder{color:#53514e;opacity:1}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* light mode: soft silver, after the second reference */
+:root[data-mode="light"]{--disp:"Inter","Hind Siliguri",sans-serif;--body:"Inter","Hind Siliguri",system-ui,sans-serif;--blue:#1f66c9}
+:root[data-mode="light"] :is(header,.proj,.judge,.saved,.backup){border-radius:18px}
+:root[data-mode="light"] :is(.box,.side){border-radius:14px}
+:root[data-mode="light"] :is(.net,.p1 .net,.chosen .pick,#bsave,.bk-grid button.main,#bkgo){background:linear-gradient(180deg,#b9b8bb,#98979b)!important;color:#111!important;box-shadow:inset 0 1.5px 1px #ffffffb0,inset 0 -2px 3px #00000026,0 5px 0 #7d7c80,0 9px 12px #00000038!important}
+:root[data-mode="light"] :is(.verdict,.side.lead){background:linear-gradient(180deg,#4f5054,#3a3b3f)!important}
+:root[data-mode="light"] :is(.row,#cname,#slist li){border:1px solid #d3d1ce}
+:root[data-mode="light"] :is(.row,#cname):focus-within{outline:2px solid var(--blue);outline-offset:1px}
+:root[data-mode="light"] .bar i{background:var(--blue)!important}
+:root[data-mode="light"] #w::-webkit-slider-thumb{background:#e9e8e6;border:1px solid #bbb}
+:root[data-mode="light"] #w::-moz-range-thumb{background:#e9e8e6;border:1px solid #bbb}
+:root[data-mode="light"] #w{background:linear-gradient(90deg,var(--blue) var(--fill,60%),#d9d7d4 0)}
+:root[data-mode="light"] td.win{color:var(--blue)}
+:root[data-mode="light"] .modes button[aria-pressed="true"]{background:var(--blue)!important;color:#fff!important}
+</style>
+<script>
+(()=>{const w=document.getElementById('w'),f=()=>w.style.setProperty('--fill',w.value+'%');w.addEventListener('input',f);new MutationObserver(f).observe(document.getElementById('wl'),{childList:true})})();
+</script>
+<script>
+const KEY='project-bachai-v1';
+const BOXES=[['pros','সুবিধা',0],['cons','অসুবিধা',1],['inc','আয় সমূহ',0],['exp','ব্যয় সমূহ',1]];
+const L=['ক','খ','গ','ঘ','ঙ','চ','ছ','জ','ঝ','ঞ'];
+const mk=a=>a.map(([t,v])=>({t,v}));
+const demo=()=>({sample:true,w:60,chosen:null,p:[
+{name:'অনলাইন কাপড়ের দোকান',pros:mk([['কম মূলধনে শুরু',4],['ঘরে বসে পরিচালনা',3]]),cons:mk([['প্রতিযোগিতা বেশি',4],['পণ্য ফেরত আসে',2]]),inc:mk([['পণ্য বিক্রি',180000],['ডেলিভারি চার্জ',12000]]),exp:mk([['পণ্য কেনা',105000],['বিজ্ঞাপন',20000],['কুরিয়ার',14000]])},
+{name:'পোল্ট্রি খামার',pros:mk([['স্থায়ী চাহিদা',5],['পাইকারি ক্রেতা আছে',3]]),cons:mk([['রোগের ঝুঁকি',5],['বড় মূলধন লাগে',4]]),inc:mk([['মুরগি বিক্রি',320000],['সার বিক্রি',8000]]),exp:mk([['খাদ্য',170000],['বাচ্চা কেনা',48000],['শ্রমিক ও বিদ্যুৎ',32000]])}]});
+const blankP=()=>({name:'',pros:mk([['','3']]),cons:mk([['','3']]),inc:mk([['','']]),exp:mk([['','']])});
+const blank=()=>({sample:false,dirty:false,id:null,name:'',w:60,chosen:null,p:[blankP(),blankP()]});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,\s৳]/g,''));return isFinite(n)?n:0};
+const bn=n=>Math.round(n).toLocaleString('bn-BD');
+const tk=n=>(n<0?'−':'')+'৳'+bn(Math.abs(n));
+let S;
+const fmt=v=>String(v).trim()===''?'':num(v).toLocaleString('bn-BD');
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function pname(i){return S.p[i].name.trim()||'প্রজেক্ট '+L[i]}
+
+function draw(){
+ $('projects').innerHTML=S.p.map((p,i)=>`<article class="proj p${i}" id="proj${i}">
+ <div class="phead"><span class="badge">${L[i]}</span><input class="pname" id="name${i}" data-p="${i}" data-f="name" value="${esc(p.name)}" placeholder="প্রজেক্ট ${L[i]}-এর নাম" aria-label="প্রজেক্ট ${L[i]}-এর নাম">${S.p.length>2?`<button type="button" class="delp" data-delp="${i}">বাদ দিন</button>`:''}</div>
+ <div class="quad">${BOXES.map(([k,title,bad])=>{const money=k==='inc'||k==='exp';return `<div class="box ${bad?'bad':''}">
+  <h3><i aria-hidden="true">${{pros:'✓',cons:'!',inc:'↑',exp:'↓'}[k]}</i>${title}</h3><div class="sub"><span>${bn(p[k].length)}টি</span><span>${money?'মোট':'পয়েন্ট'} <b id="sum${i}${k}"></b></span></div><hr class="rule">
+  ${p[k].map((r,j)=>{const d=`data-p="${i}" data-k="${k}" data-j="${j}"`;return `<div class="row"><span class="n">${bn(j+1)}</span><textarea class="t" rows="1" id="t${i}${k}${j}" ${d} data-f="t" placeholder="বিবরণ" aria-label="${title} বিবরণ">${esc(r.t)}</textarea>
+   ${money?`<input class="v" id="v${i}${k}${j}" ${d} data-f="v" value="${money?fmt(r.v):''}" inputmode="decimal" placeholder="৳" aria-label="${title} টাকা">`
+   :`<select class="v" id="v${i}${k}${j}" ${d} data-f="v" aria-label="গুরুত্ব" title="গুরুত্ব">${[1,2,3,4,5].map(n=>`<option value="${n}" ${n==r.v?'selected':''}>${bn(n)}</option>`).join('')}</select>`}
+   <button type="button" ${d} data-del aria-label="মুছুন">×</button></div>`}).join('')}
+  <button type="button" class="add" data-add="${k}" data-p="${i}">+ যোগ করুন</button></div>`}).join('')}</div>
+ <div class="net"><span id="netl${i}"></span><b id="net${i}"></b></div>
+ <button type="button" class="pick" data-pick="${i}"></button></article>`).join('');
+ $('w').value=S.w;$('cname').value=S.name||'';$('addp').hidden=S.p.length>=L.length;calc();fit();drawSaved();
+}
+function grow(el){el.style.height='auto';el.style.height=el.scrollHeight+2+'px'}
+function fit(){document.querySelectorAll('.row textarea').forEach(grow)}
+addEventListener('resize',fit);document.fonts?.ready.then(fit);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.row textarea'))e.preventDefault()});
+
+function stats(p){
+ const sum=a=>a.filter(r=>r.t.trim()||(a===p.inc||a===p.exp)).reduce((s,r)=>s+num(r.v),0);
+ const inc=sum(p.inc),exp=sum(p.exp),pros=sum(p.pros),cons=sum(p.cons);
+ return{inc,exp,pros,cons,net:inc-exp,q:pros+cons?100*pros/(pros+cons):50,has:inc||exp||pros||cons};
+}
+let summary='';
+function calc(){
+ const s=S.p.map(stats),used=s.map((x,i)=>i).filter(i=>s[i].has),ready=used.length>=2,w=S.w/100,n=s.length;
+ const max=Math.max(...s.map(x=>Math.abs(x.net)))||1;
+ s.forEach(x=>{x.m=50+50*x.net/max;x.score=w*x.m+(1-w)*x.q});
+ s.forEach((x,i)=>{
+  $(`sum${i}pros`).textContent=bn(x.pros);$(`sum${i}cons`).textContent=bn(x.cons);
+  $(`sum${i}inc`).textContent=tk(x.inc);$(`sum${i}exp`).textContent=tk(x.exp);
+  $('netl'+i).textContent=x.net<0?'নিট লোকসান':'নিট লাভ (আয় − ব্যয়)';$('net'+i).textContent=tk(x.net);
+  const c=S.chosen===i;$('proj'+i).classList.toggle('chosen',c);
+  document.querySelector(`[data-pick="${i}"]`).textContent=c?'✓ আপনার নির্বাচিত প্রজেক্ট':'এই প্রজেক্টটি নির্বাচন করুন';
+ });
+ $('wl').textContent=`টাকা ${bn(S.w)}% · গুণগত ${bn(100-S.w)}%`;
+ $('sample').textContent=S.sample?'এখন কাল্পনিক নমুনা তথ্য দেখানো হচ্ছে। নিজেরটা লিখতে “নতুন তুলনা” চাপুন।':'';
+ const rank=[...used].sort((a,b)=>s[b].score-s[a].score);
+ const lead=ready&&s[rank[0]].score-s[rank[1]].score>=3?rank[0]:-1;
+ $('board').classList.toggle('many',n>2);
+ $('board').innerHTML=s.map((x,i)=>{const on=ready&&x.has;return `<div class="side s${i} ${lead===i?'lead':''}"><span class="tag">${lead===i?'★ এগিয়ে':''}</span><div class="ring" style="--p:${on?x.score:0}">${on?bn(x.score):'—'}</div><strong>${esc(pname(i))}</strong><small>${x.net<0?'নিট লোকসান':'নিট লাভ'}</small><b>${tk(x.net)}</b></div>`}).join(n===2?'<span class="vs">VS</span>':'');
+ $('bars').innerHTML=ready?rank.map((i,r)=>`<div>${bn(r+1)}. ${esc(pname(i))}: <b>${bn(s[i].score)}</b>/১০০<div class="bar"><i style="width:${s[i].score}%"></i></div></div>`).join(''):'';
+ let v,why=[];
+ if(!ready)v='তুলনা দেখতে অন্তত দুই প্রজেক্টে কিছু তথ্য দিন।';
+ else{
+  if(lead<0)v=`“${pname(rank[0])}” ও “${pname(rank[1])}” প্রায় সমান। ঝুঁকি ও আপনার আগ্রহ দেখে ঠিক করুন।`;
+  else v=`হিসাব অনুযায়ী এগিয়ে আছে “${pname(lead)}” (${bn(s[lead].score)}), এরপর “${pname(rank[1])}” (${bn(s[rank[1]].score)})।`;
+  const best=f=>[...used].sort((a,b)=>f(s[b])-f(s[a]))[0];
+  const a=best(x=>x.net),q=best(x=>x.q),c=best(x=>-x.exp);
+  why.push(`সবচেয়ে বেশি নিট লাভ: “${pname(a)}” (${tk(s[a].net)})।`);
+  why.push(`সুবিধা-অসুবিধার বিচারে সেরা: “${pname(q)}”।`);
+  why.push(`সবচেয়ে কম খরচ: “${pname(c)}” (${tk(s[c].exp)})।`);
+  used.forEach(i=>{if(s[i].net<0)why.push(`সতর্কতা: “${pname(i)}”-এ লোকসান হচ্ছে।`)});
+ }
+ if(S.chosen!==null)why.push(`আপনার নির্বাচন: “${pname(S.chosen)}”।`);
+ $('verdict').textContent=v;$('why').innerHTML=why.map(t=>`<li>${esc(t)}</li>`).join('');
+ const margin=x=>x.inc?100*x.net/x.inc:null;
+ const rows=[['মোট আয়','inc',1,tk],['মোট ব্যয়','exp',-1,tk],['নিট লাভ','net',1,tk],['লাভের হার (আয়ের %)',margin,1,n=>bn(n)+'%'],['সুবিধার পয়েন্ট','pros',1,bn],['অসুবিধার পয়েন্ট','cons',-1,bn]];
+ $('table').innerHTML=`<tr><th>বিষয়</th>${s.map((x,i)=>`<th>${esc(pname(i))}</th>`).join('')}</tr>`+rows.map(([label,k,dir,f])=>{
+  const a=s.map(x=>typeof k==='function'?k(x):x[k]);
+  const vals=used.map(i=>a[i]).filter(y=>y!==null),top=dir>0?Math.max(...vals):Math.min(...vals);
+  const one=ready&&vals.filter(y=>y===top).length===1;
+  return `<tr><td>${label}</td>${a.map((y,i)=>`<td class="${one&&s[i].has&&y===top?'win':''}">${y===null?'—':f(y)}</td>`).join('')}</tr>`}).join('');
+ summary=['প্রজেক্ট তুলনা',...s.map((x,i)=>`${pname(i)}: আয় ${tk(x.inc)}, ব্যয় ${tk(x.exp)}, নিট ${tk(x.net)}${ready&&x.has?', স্কোর '+bn(x.score):''}`),v,...why].join('\n');
+}
+
+/* saved comparisons: the viewer's private database area, or this browser if that is unavailable */
+const SKEY='project-bachai-saved';
+let saved=[],col=null,mode='wait',note='সংযোগ হচ্ছে…',busy=false,armedSaved=null;
+function localList(){try{return JSON.parse(localStorage.getItem(SKEY))||[]}catch(e){return[]}}
+function useLocal(){mode='local';saved=localList();note='এই তুলনাগুলো শুধু এই ব্রাউজারে সেভ থাকবে।';drawSaved()}
+async function initStore(){
+ drawSaved();
+ const slow=setTimeout(()=>{if(mode==='wait'){note='সেভ করা তুলনা এখনো আনা যাচ্ছে না। অপেক্ষা করুন।';drawSaved()}},10000);
+ try{
+  const db=window.claude?.use?await window.claude.use('db'):null;
+  const user=db?await window.claude.use('user'):null;
+  const uid=user?await user.id():null;
+  if(!uid){clearTimeout(slow);return useLocal()}
+  col=db.collection('data/users/'+uid);
+  col.onSnapshot(snap=>{clearTimeout(slow);mode='cloud';note='আপনার অ্যাকাউন্টে সেভ থাকে, শুধু আপনি দেখতে পান।';
+    saved=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.data&&Array.isArray(x.data.p));drawSaved()},
+   ()=>{clearTimeout(slow);note='সেভ করা তুলনা আনা গেল না। পাতাটি আবার খুলুন।';mode='wait';drawSaved()});
+ }catch(e){clearTimeout(slow);useLocal()}
+}
+function say(t){$('msg').textContent=t}
+function drawSaved(){
+ $('snote').textContent=note;
+ $('bsave').disabled=$('bsaveas').disabled=mode==='wait'||busy;
+ const cur=saved.some(x=>x.id===S?.id);
+ $('bsave').textContent=cur?'পরিবর্তন সেভ করুন':'তুলনা সেভ করুন';
+ $('bsaveas').hidden=!cur;
+ $('slist').innerHTML=[...saved].sort((a,b)=>b.at-a.at).map(x=>`<li class="${x.id===S?.id?'cur':''}"><div><b>${esc(x.name)}</b><small>${esc(new Date(x.at).toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'}))} · ${bn(x.data.p.length)}টি প্রজেক্ট</small></div>
+  <button type="button" data-open="${esc(x.id)}">খুলুন</button><button type="button" data-rm="${esc(x.id)}">${armedSaved===x.id?'নিশ্চিত?':'মুছুন'}</button></li>`).join('')||(mode==='wait'?'':'<li class="none">এখনো কোনো তুলনা সেভ করা হয়নি।</li>');
+}
+function writeLocal(list){localStorage.setItem(SKEY,JSON.stringify(list));saved=list}
+async function saveCmp(asNew){
+ if(busy||mode==='wait')return;
+ let name=$('cname').value.trim()||S.p.map((p,i)=>pname(i)).join(' বনাম ');
+ const id=!asNew&&saved.some(x=>x.id===S.id)?S.id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ if(asNew&&saved.some(x=>x.name===name))name+=' (কপি)';
+ const rec={name,at:Date.now(),data:JSON.parse(JSON.stringify({w:S.w,chosen:S.chosen,p:S.p}))};
+ const before=JSON.stringify(rec.data);
+ busy=true;say('সেভ হচ্ছে…');drawSaved();
+ try{
+  if(mode==='cloud')await col.doc(id).set(rec);
+  else writeLocal([...saved.filter(x=>x.id!==id),{id,...rec}]);
+  S.id=id;S.name=name;S.sample=false;S.dirty=JSON.stringify({w:S.w,chosen:S.chosen,p:S.p})!==before;
+  $('cname').value=name;save();say('✓ সেভ হয়েছে: '+name);
+ }catch(e){say(e?.code==='quota_exceeded'?'জায়গা শেষ। পুরোনো কিছু তুলনা মুছে আবার চেষ্টা করুন।':'সেভ করা গেল না। আবার চেষ্টা করুন।')}
+ busy=false;calc();drawSaved();
+}
+async function removeCmp(id){
+ if(armedSaved!==id){armedSaved=id;drawSaved();setTimeout(()=>{if(armedSaved===id){armedSaved=null;drawSaved()}},3000);return}
+ armedSaved=null;
+ try{if(mode==='cloud')await col.doc(id).delete();else writeLocal(saved.filter(x=>x.id!==id));say('মুছে ফেলা হয়েছে।')}
+ catch(e){say('মোছা গেল না। আবার চেষ্টা করুন।')}
+ drawSaved();
+}
+let armedOpen=null;
+function openCmp(id){
+ const x=saved.find(y=>y.id===id);if(!x)return;
+ if(S.dirty!==false&&!S.sample&&armedOpen!==id){armedOpen=id;say('বর্তমান পরিবর্তন সেভ হয়নি। খুলতে আবার “খুলুন” চাপুন।');setTimeout(()=>armedOpen=null,4000);return}
+ armedOpen=null;
+ S={sample:false,dirty:false,id:x.id,name:x.name,...JSON.parse(JSON.stringify(x.data))};
+ draw();save();say('খোলা হয়েছে: '+x.name);
+}
+
+document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
+ if(el.matches('.row textarea'))grow(el);
+ if(el.id==='cname'){S.name=el.value;save();return}
+ if(el.id==='w'){S.w=+el.value;S.dirty=true}
+ else if(d.f==='name'){S.p[d.p].name=el.value;S.sample=false;S.dirty=true}
+ else if(d.f){S.p[d.p][d.k][d.j][d.f]=el.value;S.sample=false;S.dirty=true}
+ else return;
+ calc();save()});
+
+let armed=null;
+document.addEventListener('mousedown',e=>{if(e.target.closest('.row button'))e.preventDefault()});
+document.addEventListener('focusout',e=>{if(e.target.matches('.row input.v'))e.target.value=fmt(e.target.value)});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id==='bsave'||b.id==='bsaveas'){saveCmp(b.id==='bsaveas');return}
+ if(d.open){openCmp(d.open);return}
+ if(d.rm){removeCmp(d.rm);return}
+ if(b.id==='addp'){if(S.p.length<L.length){S.p.push(blankP());S.dirty=true;draw();const el=$('name'+(S.p.length-1));el.focus()}}
+ else if(d.delp){const i=+d.delp;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='নিশ্চিত?';setTimeout(()=>{b.dataset.sure='';b.textContent='বাদ দিন'},3000);return}
+  S.p.splice(i,1);S.chosen=S.chosen===i?null:S.chosen>i?S.chosen-1:S.chosen;S.dirty=true;draw()}
+ else if(d.add){const money=d.add==='inc'||d.add==='exp';const a=S.p[d.p][d.add];a.push({t:'',v:money?'':'3'});S.dirty=true;draw();$(`t${d.p}${d.add}${a.length-1}`).focus()}
+ else if('del'in d){S.p[d.p][d.k].splice(+d.j,1);S.dirty=true;draw()}
+ else if(d.pick){S.chosen=S.chosen===+d.pick?null:+d.pick;S.dirty=true;calc()}
+ else if(b.id==='clear'||b.id==='demo'){
+  if(!S.sample&&S.dirty!==false&&armed!==b.id){armed=b.id;const old=b.textContent;b.textContent='নিশ্চিত? আবার চাপুন';setTimeout(()=>{b.textContent=old;armed=null},3000);return}
+  S=b.id==='demo'?demo():blank();say('');draw()}
+ else if(b.id==='copy'){const done=t=>{b.textContent=t;setTimeout(()=>b.textContent='ফলাফল কপি করুন',2000)};
+  try{navigator.clipboard.writeText(summary).then(()=>done('কপি হয়েছে'),()=>done('কপি করা গেল না'))}catch(x){done('কপি করা গেল না')}return}
+ save()});
+
+function start(data){
+ S=data&&data.p?data:null;
+ if(!S)try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.p)S=x}catch(e){}
+ S=S||demo();draw();initStore();
+}
+
+/* backup and restore */
+let downloads=null,pending=null,restoring=false;
+const bkSay=t=>$('bkmsg').textContent=t;
+const bkData=()=>JSON.stringify({app:'project-bachai',v:1,at:Date.now(),saved:saved.map(x=>({id:x.id,name:x.name,at:x.at,data:x.data})),current:{name:S.name,w:S.w,chosen:S.chosen,p:S.p}});
+function cleanData(d){
+ if(!d||!Array.isArray(d.p)||d.p.length<2||d.p.length>L.length)return null;
+ const txt=v=>String(v??'').slice(0,300);
+ const p=d.p.map(x=>{const o={name:txt(x?.name)};BOXES.forEach(([k])=>o[k]=(Array.isArray(x?.[k])?x[k]:[]).slice(0,100).map(r=>({t:txt(r?.t),v:txt(r?.v)})));return o});
+ const w=Number(d.w),c=d.chosen;
+ return{w:w>=0&&w<=100?w:60,chosen:Number.isInteger(c)&&c>=0&&c<p.length?c:null,p};
+}
+function readBackup(text){
+ pending=null;$('bkgo').hidden=true;
+ let j;try{j=JSON.parse(text)}catch(e){}
+ if(!j||j.app!=='project-bachai'){bkSay('এটি সঠিক ব্যাকআপ নয়। পুরো ব্যাকআপ ফাইল বা লেখাটি দিন।');return}
+ const list=(Array.isArray(j.saved)?j.saved:[]).map(x=>{const data=cleanData(x?.data);return data&&/^c[a-z0-9]{1,40}$/.test(x.id)?{id:x.id,name:String(x.name??'').slice(0,80),at:Number(x.at)||Date.now(),data}:null}).filter(Boolean);
+ const cur=cleanData(j.current);
+ pending={list,cur,name:String(j.current?.name??'').slice(0,80)};
+ bkSay(`${bn(list.length)}টি সেভ করা তুলনা পাওয়া গেছে। রিস্টোর করলে একই তুলনা থাকলে ব্যাকআপেরটি বসবে, আর পাতার বর্তমান তথ্য বদলে যাবে।`);
+ $('bkgo').textContent='হ্যাঁ, রিস্টোর করুন';$('bkgo').hidden=false;
+}
+async function restore(){
+ if(!pending||restoring)return;
+ if(mode==='wait'){bkSay('এখনো সংযোগ হচ্ছে। একটু পরে আবার চাপুন।');return}
+ restoring=true;bkSay('রিস্টোর হচ্ছে…');
+ const{list,cur,name}=pending;
+ try{
+  if(mode==='cloud'){for(const{id,...rec}of list)await col.doc(id).set(rec)}
+  else writeLocal([...saved.filter(x=>!list.some(y=>y.id===x.id)),...list]);
+  if(cur){S={sample:false,dirty:true,id:null,name,...cur};draw();save()}
+  pending=null;$('bkgo').hidden=true;$('bktext').hidden=true;$('bktext').value='';bkSay('✓ রিস্টোর সম্পন্ন হয়েছে।');drawSaved();
+ }catch(e){bkSay('সবটা রিস্টোর করা গেল না। আবার চেষ্টা করুন।')}
+ restoring=false;
+}
+$('bkpick').onclick=()=>$('bkinput').click();
+$('bkinput').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>5e6){bkSay('ফাইলটি অনেক বড়।');return}try{readBackup(await f.text())}catch(x){bkSay('ফাইলটি পড়া গেল না।')}};
+$('bkgo').onclick=restore;
+function showText(v,ph){const t=$('bktext');t.hidden=false;t.value=v;t.placeholder=ph;t.focus()}
+$('bkcopy').onclick=async()=>{
+ if(mode==='wait'){bkSay('এখনো সংযোগ হচ্ছে। একটু পরে আবার চাপুন।');return}
+ const d=bkData();
+ try{await navigator.clipboard.writeText(d);bkSay('✓ ব্যাকআপ কপি হয়েছে। কোনো নোট বা মেসেজে পেস্ট করে রাখুন।')}
+ catch(e){showText(d,'');$('bktext').select();bkSay('নিজে কপি করুন: ঘরের সব লেখা সিলেক্ট করা আছে।')}
+};
+$('bkpaste').onclick=()=>{pending=null;$('bkgo').hidden=true;showText('','ব্যাকআপের লেখা এখানে পেস্ট করুন');bkSay('')};
+$('bktext').addEventListener('input',e=>{if(e.target.value.trim())readBackup(e.target.value)});
+$('bkfilebtn').onclick=async()=>{
+ if(mode==='wait'){bkSay('এখনো সংযোগ হচ্ছে। একটু পরে আবার চাপুন।');return}
+ try{await downloads.save({filename:'project-bachai-backup-'+new Date().toISOString().slice(0,10)+'.json',data:bkData()});bkSay('✓ ব্যাকআপ ফাইল দেওয়া হয়েছে।')}
+ catch(e){bkSay('ফাইল সেভ হয়নি। আবার চেষ্টা করুন, অথবা “ব্যাকআপ কপি করুন” ব্যবহার করুন।')}
+};
+window.claude?.use?.('downloads').then(d=>{downloads=d;$('bkfilebtn').hidden=!d});
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
